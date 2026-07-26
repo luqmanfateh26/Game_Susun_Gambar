@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#172554">
+  <title>AR Kuiz Pilihan Jawapan A, B, C dan D</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --cyan: #22d3ee;
+      --green: #10b981;
+      --yellow: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      color: white;
+      font-family: "Nunito", sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.25), transparent 28%),
+        radial-gradient(circle at 85% 15%, rgba(236, 72, 153, 0.20), transparent 30%),
+        linear-gradient(145deg, #172554 0%, #0f172a 45%, #020617 100%);
+      user-select: none;
+    }
+
+    .fun-font { font-family: "Baloo 2", cursive; }
+
+    .glass {
+      background: rgba(15, 23, 42, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.28);
+    }
+
+    .soft-shadow {
+      box-shadow: 0 10px 0 rgba(15, 23, 42, 0.45), 0 18px 35px rgba(0, 0, 0, 0.25);
+    }
+
+    .mode-card {
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .mode-card:hover,
+    .mode-card:focus-visible {
+      transform: translateY(-6px) scale(1.015);
+      outline: none;
+    }
+
+    .answer-button {
+      position: relative;
+      min-height: 104px;
+      overflow: hidden;
+      transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      touch-action: manipulation;
+    }
+
+    .answer-button:hover {
+      transform: translateY(-4px) scale(1.012);
+      filter: brightness(1.08);
+    }
+
+    .answer-button.ar-hover {
+      transform: translateY(-5px) scale(1.025);
+      border-color: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.22), 0 14px 35px rgba(0, 0, 0, 0.30);
+    }
+
+    .answer-button.correct {
+      animation: correctPulse 0.65s ease;
+      border-color: #6ee7b7 !important;
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+    }
+
+    .answer-button.wrong {
+      animation: wrongShake 0.45s ease;
+      border-color: #fecaca !important;
+      background: linear-gradient(135deg, #ef4444, #be123c) !important;
+    }
+
+    .answer-button.disabled-choice { pointer-events: none; }
+
+    .letter-badge {
+      width: 52px;
+      height: 52px;
+      flex: 0 0 52px;
+      border-radius: 18px;
+      display: grid;
+      place-items: center;
+      font-family: "Baloo 2", cursive;
+      font-size: 1.65rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.28);
+    }
+
+    .question-visual {
+      animation: visualFloat 2.5s ease-in-out infinite;
+      filter: drop-shadow(0 15px 18px rgba(0, 0, 0, 0.22));
+    }
+
+    .floating-icon {
+      position: absolute;
+      opacity: 0.14;
+      pointer-events: none;
+      animation: floatAround 8s ease-in-out infinite;
+    }
+
+    .progress-fill { transition: width 0.35s ease; }
+
+    #webcam { transform: scaleX(-1); }
+
+    #tracking-canvas {
+      pointer-events: none;
+      touch-action: none;
+    }
+
+    .feedback-pop {
+      animation: feedbackPop 0.45s cubic-bezier(.2, 1.3, .4, 1);
+    }
+
+    .confetti-piece {
+      position: fixed;
+      top: -20px;
+      width: 12px;
+      height: 18px;
+      border-radius: 3px;
+      pointer-events: none;
+      z-index: 90;
+      animation: confettiFall var(--fall-time) linear forwards;
+    }
+
+    .star-pop {
+      animation: starPop 0.7s cubic-bezier(.2, 1.5, .4, 1) both;
+    }
+
+    .camera-chip-good {
+      color: #86efac !important;
+      border-color: rgba(134, 239, 172, 0.35) !important;
+      background: rgba(6, 78, 59, 0.38) !important;
+    }
+
+    .camera-chip-bad {
+      color: #fecaca !important;
+      border-color: rgba(254, 202, 202, 0.35) !important;
+      background: rgba(127, 29, 29, 0.35) !important;
+    }
+
+    .ar-chip-active {
+      color: #fde68a !important;
+      border-color: rgba(253, 230, 138, 0.38) !important;
+      background: rgba(120, 53, 15, 0.44) !important;
+    }
+
+    .answer-button .option-text {
+      overflow-wrap: anywhere;
+    }
+
+    @keyframes visualFloat {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-10px) rotate(2deg); }
+    }
+
+    @keyframes floatAround {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-24px) rotate(12deg); }
+    }
+
+    @keyframes correctPulse {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.07); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-12px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-7px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes feedbackPop {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(var(--drift), 110vh, 0) rotate(760deg); opacity: 0.9; }
+    }
+
+    @keyframes starPop {
+      from { opacity: 0; transform: scale(0.25) rotate(-30deg); }
+      to { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @media (max-height: 760px) {
+      .question-visual { font-size: 4.2rem !important; }
+      .answer-button { min-height: 82px; }
+      #question-card { padding-top: 1rem; padding-bottom: 1rem; }
+    }
+
+    @media (max-width: 640px) {
+      .letter-badge {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+        border-radius: 14px;
+        font-size: 1.3rem;
+      }
+
+      .answer-button {
+        min-height: 96px;
+        padding: 0.75rem !important;
+        gap: 0.65rem !important;
+      }
+
+      .answer-button .option-label {
+        font-size: 0.60rem;
+        letter-spacing: 0.11em;
+      }
+
+      .answer-button .option-text {
+        font-size: 1.05rem;
+        line-height: 1.15;
+      }
+
+      .answer-button .choice-hand {
+        display: none;
+      }
+
+      #question-card {
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+      }
+
+      #question-visual {
+        margin-top: 0.35rem;
+      }
+
+      #answers-grid {
+        margin-top: 0.65rem;
+      }
+
+      footer {
+        gap: 0.35rem !important;
+      }
+
+      #camera-status,
+      #voice-status,
+      #hand-guide {
+        padding: 0.45rem 0.75rem !important;
+        font-size: 0.68rem !important;
+        max-width: 96%;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="floating-icon text-7xl left-[4%] top-[12%]" style="animation-delay:-1s;">⭐</div>
+  <div class="floating-icon text-7xl right-[5%] top-[17%]" style="animation-delay:-3s;">🎈</div>
+  <div class="floating-icon text-6xl left-[8%] bottom-[13%]" style="animation-delay:-5s;">📚</div>
+  <div class="floating-icon text-6xl right-[7%] bottom-[10%]" style="animation-delay:-2s;">✏️</div>
+
+  <section id="screen-home" class="absolute inset-0 z-50 flex items-center justify-center p-4 overflow-auto">
+    <div class="glass w-full max-w-5xl rounded-[2rem] p-5 md:p-9 relative overflow-hidden">
+      <div class="absolute -top-16 -left-14 w-52 h-52 rounded-full bg-sky-400/15 blur-3xl"></div>
+      <div class="absolute -bottom-20 -right-12 w-60 h-60 rounded-full bg-pink-500/15 blur-3xl"></div>
+
+      <div class="relative z-10 text-center">
+        <div class="mx-auto w-24 h-24 rounded-[2rem] bg-gradient-to-br from-yellow-300 via-orange-300 to-pink-400 text-slate-900 grid place-items-center text-5xl soft-shadow">
+          <i class="fa-solid fa-hand-pointer"></i>
+        </div>
+
+        <h1 class="fun-font text-4xl md:text-6xl font-extrabold mt-5 leading-tight">
+          AR Kuiz Pilihan Jawapan
+          <span class="block text-yellow-300">A, B, C dan D</span>
+        </h1>
+
+        <p class="text-slate-200 text-base md:text-xl mt-3 max-w-3xl mx-auto">
+          Gerakkan jari telunjuk ke pilihan jawapan. Tahan seketika atau lakukan gerakan cubit untuk memilih.
+        </p>
+
+        <div class="grid md:grid-cols-2 gap-5 mt-8 text-left">
+          <button type="button" class="mode-card glass rounded-[1.7rem] p-5 md:p-7 border-2 border-sky-300/25 hover:border-sky-300/70" data-mode="bm">
+            <div class="flex items-start gap-4">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-300 to-blue-600 grid place-items-center text-3xl soft-shadow">
+                <i class="fa-solid fa-book-open"></i>
+              </div>
+              <div class="flex-1">
+                <div class="text-xs uppercase tracking-[0.22em] text-sky-300 font-bold">Pilihan A</div>
+                <h2 class="fun-font text-3xl md:text-4xl font-extrabold mt-1">Bahasa Melayu</h2>
+                <p class="text-slate-200 mt-2">10 soalan mudah untuk murid Tahun 1.</p>
+                <div class="mt-4 inline-flex items-center gap-2 rounded-full bg-sky-400/15 border border-sky-300/20 px-4 py-2 text-sky-200 font-bold">
+                  <i class="fa-solid fa-list-check"></i> 10 soalan
+                </div>
+              </div>
+            </div>
+          </button>
+
+          <button type="button" class="mode-card glass rounded-[1.7rem] p-5 md:p-7 border-2 border-pink-300/25 hover:border-pink-300/70" data-mode="math">
+            <div class="flex items-start gap-4">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-300 to-purple-600 grid place-items-center text-3xl soft-shadow">
+                <i class="fa-solid fa-calculator"></i>
+              </div>
+              <div class="flex-1">
+                <div class="text-xs uppercase tracking-[0.22em] text-pink-300 font-bold">Pilihan B</div>
+                <h2 class="fun-font text-3xl md:text-4xl font-extrabold mt-1">Matematik</h2>
+                <p class="text-slate-200 mt-2">5 soalan asas untuk murid Tahun 1.</p>
+                <div class="mt-4 inline-flex items-center gap-2 rounded-full bg-pink-400/15 border border-pink-300/20 px-4 py-2 text-pink-200 font-bold">
+                  <i class="fa-solid fa-list-ol"></i> 5 soalan
+                </div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <div class="mt-7 grid sm:grid-cols-3 gap-3 text-sm text-slate-200">
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+            <span class="text-2xl block mb-1">👆</span>
+            Jari telunjuk sebagai kursor
+          </div>
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+            <span class="text-2xl block mb-1">🤏</span>
+            Cubit atau tahan untuk memilih
+          </div>
+          <div class="rounded-2xl bg-white/5 border border-white/10 p-3">
+            <span class="text-2xl block mb-1">🖱️</span>
+            Tetikus dan sentuhan turut disokong
+          </div>
+        </div>
+
+        <p class="mt-5 text-xs text-slate-400">
+          Untuk fungsi kamera, buka fail melalui laman HTTPS seperti Netlify atau GitHub Pages.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-quiz" class="absolute inset-0 hidden overflow-hidden">
+    <video id="webcam" class="absolute inset-0 w-full h-full object-cover opacity-25" autoplay muted playsinline></video>
+    <div class="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-blue-950/45 to-slate-950/90"></div>
+    <canvas id="tracking-canvas" class="absolute inset-0 z-30 w-full h-full"></canvas>
+
+    <div class="relative z-20 h-full flex flex-col p-3 md:p-4">
+      <header class="flex flex-wrap gap-2 md:gap-3 items-center justify-between">
+        <div class="flex gap-2 md:gap-3">
+          <div class="glass rounded-2xl px-3 md:px-5 py-2">
+            <div class="text-[10px] md:text-xs uppercase tracking-widest text-slate-300">Soalan</div>
+            <div id="hud-question" class="fun-font text-xl md:text-2xl font-extrabold text-yellow-300">1 / 10</div>
+          </div>
+
+          <div class="glass rounded-2xl px-3 md:px-5 py-2">
+            <div class="text-[10px] md:text-xs uppercase tracking-widest text-slate-300">Skor</div>
+            <div id="hud-score" class="fun-font text-xl md:text-2xl font-extrabold text-emerald-300">0</div>
+          </div>
+
+          <div class="glass rounded-2xl px-3 md:px-5 py-2">
+            <div class="text-[10px] md:text-xs uppercase tracking-widest text-slate-300">Berturut-turut</div>
+            <div id="hud-streak" class="fun-font text-xl md:text-2xl font-extrabold text-orange-300">0 🔥</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-speak" type="button" class="glass rounded-2xl px-3 md:px-4 py-3 hover:bg-white/10 transition-colors font-bold">
+            <i class="fa-solid fa-volume-high mr-1 md:mr-2"></i>
+            <span class="hidden sm:inline">Dengar</span>
+          </button>
+
+          <button id="btn-camera" type="button" class="glass rounded-2xl px-3 md:px-4 py-3 hover:bg-white/10 transition-colors font-bold">
+            <i class="fa-solid fa-camera mr-1 md:mr-2"></i>
+            <span class="hidden sm:inline">Kamera</span>
+          </button>
+
+          <button id="btn-home" type="button" class="glass rounded-2xl px-3 md:px-4 py-3 hover:bg-white/10 transition-colors font-bold">
+            <i class="fa-solid fa-house"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="mt-3 glass rounded-full p-1 overflow-hidden">
+        <div id="quiz-progress" class="progress-fill h-3 rounded-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-yellow-300" style="width: 10%;"></div>
+      </div>
+
+      <main class="flex-1 min-h-0 flex flex-col items-center justify-center py-3">
+        <div id="question-card" class="glass w-full max-w-4xl rounded-[1.8rem] px-4 md:px-8 py-4 md:py-6 text-center border border-white/15">
+          <div id="mode-label" class="inline-flex items-center gap-2 rounded-full px-4 py-2 bg-sky-400/15 border border-sky-300/20 text-sky-200 font-bold text-sm">
+            <i class="fa-solid fa-book-open"></i> Bahasa Melayu Tahun 1
+          </div>
+
+          <div id="question-visual" class="question-visual text-6xl md:text-8xl leading-none mt-3">🐱</div>
+
+          <h2 id="question-text" class="fun-font text-2xl md:text-4xl font-extrabold leading-tight mt-3">
+            Apakah nama haiwan ini?
+          </h2>
+
+          <p id="question-hint" class="text-slate-300 mt-2 text-sm md:text-base">
+            Pilih satu jawapan yang betul.
+          </p>
+        </div>
+
+        <div id="answers-grid" class="grid grid-cols-2 gap-3 md:gap-4 w-full max-w-4xl mt-4"></div>
+      </main>
+
+      <footer class="flex flex-wrap justify-center items-center gap-2 text-xs md:text-sm">
+        <div id="camera-status" class="glass rounded-full px-4 py-2 text-amber-200 border border-amber-300/20">
+          <i class="fa-solid fa-circle-info mr-2"></i>
+          <span id="camera-status-text">Tekan Kamera untuk mengaktifkan mod AR.</span>
+        </div>
+
+        <div id="voice-status" class="glass rounded-full px-4 py-2 text-amber-200 border border-amber-300/20">
+          <i class="fa-solid fa-volume-high mr-2"></i>
+          <span id="voice-status-text">Menyemak suara Bahasa Melayu Malaysia...</span>
+        </div>
+
+        <div id="hand-guide" class="hidden glass rounded-full px-4 py-2 text-cyan-200 border border-cyan-300/20">
+          <i class="fa-solid fa-hand-point-up mr-2"></i>
+          Angkat tangan dan halakan jari kepada jawapan.
+        </div>
+      </footer>
+    </div>
+  </section>
+
+  <div id="feedback-overlay" class="hidden fixed left-1/2 top-1/2 z-[80] feedback-pop">
+    <div id="feedback-box" class="glass rounded-[2rem] px-8 py-6 text-center border-2 min-w-[280px]">
+      <div id="feedback-icon" class="text-6xl">🌟</div>
+      <div id="feedback-title" class="fun-font text-4xl font-extrabold mt-2">Syabas!</div>
+      <div id="feedback-message" class="text-slate-200 mt-1">Jawapan kamu betul.</div>
+    </div>
+  </div>
+
+  <section id="screen-result" class="absolute inset-0 z-50 hidden flex items-center justify-center p-4 overflow-auto bg-slate-950/80">
+    <div class="glass max-w-xl w-full rounded-[2rem] p-6 md:p-9 text-center border border-yellow-300/20">
+      <div class="mx-auto w-24 h-24 rounded-[2rem] bg-gradient-to-br from-yellow-300 to-orange-400 text-slate-900 grid place-items-center text-5xl soft-shadow">
+        <i class="fa-solid fa-trophy"></i>
+      </div>
+
+      <h2 class="fun-font text-4xl md:text-6xl font-extrabold text-yellow-300 mt-5">Tahniah!</h2>
+      <p id="result-mode" class="text-slate-200 text-lg mt-2">Kuiz Bahasa Melayu telah selesai.</p>
+
+      <div id="result-stars" class="flex justify-center gap-3 text-5xl mt-5"></div>
+
+      <div class="grid grid-cols-2 gap-4 mt-6">
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-5">
+          <div class="text-xs uppercase tracking-widest text-slate-300">Skor Akhir</div>
+          <div id="result-score" class="fun-font text-5xl font-extrabold text-emerald-300 mt-1">100</div>
+        </div>
+
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-5">
+          <div class="text-xs uppercase tracking-widest text-slate-300">Jawapan Betul</div>
+          <div id="result-correct" class="fun-font text-5xl font-extrabold text-sky-300 mt-1">10</div>
+        </div>
+      </div>
+
+      <p id="result-message" class="text-slate-200 mt-5 text-lg">Hebat! Teruskan usaha yang baik.</p>
+
+      <div class="grid sm:grid-cols-2 gap-3 mt-6">
+        <button id="btn-replay" type="button" class="rounded-2xl py-4 px-5 bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-900 font-extrabold text-lg hover:scale-[1.02] transition-transform">
+          <i class="fa-solid fa-rotate-right mr-2"></i> Main Semula
+        </button>
+
+        <button id="btn-result-home" type="button" class="rounded-2xl py-4 px-5 bg-gradient-to-r from-yellow-300 to-pink-400 text-slate-900 font-extrabold text-lg hover:scale-[1.02] transition-transform">
+          <i class="fa-solid fa-house mr-2"></i> Pilih Kuiz
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    "use strict";
+
+    const QUIZ_BANK = {
+      bm: {
+        title: "Bahasa Melayu Tahun 1",
+        shortTitle: "Bahasa Melayu",
+        icon: "fa-book-open",
+        themeClass: "bg-sky-400/15 border-sky-300/20 text-sky-200",
+        questions: [
+          {
+            visual: "🐱",
+            question: "Apakah nama haiwan ini?",
+            hint: "Pilih nama haiwan yang betul.",
+            options: ["Kucing", "Ikan", "Ayam", "Kuda"],
+            answer: "Kucing",
+            explanation: "Haiwan ini ialah kucing."
+          },
+          {
+            visual: "🍎",
+            question: "Apakah nama buah ini?",
+            hint: "Pilih nama buah yang betul.",
+            options: ["Mangga", "Epal", "Pisang", "Tembikai"],
+            answer: "Epal",
+            explanation: "Buah ini ialah epal."
+          },
+          {
+            visual: "⚽",
+            question: "Perkataan manakah bermula dengan huruf B?",
+            hint: "Dengar bunyi awal setiap perkataan.",
+            options: ["Bola", "Kucing", "Ikan", "Rumah"],
+            answer: "Bola",
+            explanation: "Perkataan bola bermula dengan huruf B."
+          },
+          {
+            visual: "📖",
+            question: "Lengkapkan ayat: Ali sedang _____ buku.",
+            hint: "Pilih kata kerja yang sesuai.",
+            options: ["makan", "membaca", "tidur", "berlari"],
+            answer: "membaca",
+            explanation: "Ayat yang betul ialah Ali sedang membaca buku."
+          },
+          {
+            visual: "🌸",
+            question: "Pilih ejaan yang betul.",
+            hint: "Perhatikan susunan huruf.",
+            options: ["Bunga", "Bungga", "Bungaah", "Bungah"],
+            answer: "Bunga",
+            explanation: "Ejaan yang betul ialah bunga."
+          },
+          {
+            visual: "🐟",
+            question: "Pilih perkataan yang sepadan dengan gambar.",
+            hint: "Lihat gambar dengan teliti.",
+            options: ["Ayam", "Burung", "Ikan", "Kucing"],
+            answer: "Ikan",
+            explanation: "Gambar ini menunjukkan seekor ikan."
+          },
+          {
+            visual: "❄️",
+            question: "Apakah lawan kata bagi panas?",
+            hint: "Pilih perkataan yang mempunyai maksud bertentangan.",
+            options: ["Sejuk", "Tinggi", "Besar", "Cepat"],
+            answer: "Sejuk",
+            explanation: "Lawan kata bagi panas ialah sejuk."
+          },
+          {
+            visual: "🍳",
+            question: "Ibu memasak di _____.",
+            hint: "Pilih tempat yang sesuai.",
+            options: ["dapur", "bilik tidur", "padang", "kelas"],
+            answer: "dapur",
+            explanation: "Ibu memasak di dapur."
+          },
+          {
+            visual: "🐴",
+            question: "Gabungkan suku kata: ku + da",
+            hint: "Cantumkan kedua-dua suku kata.",
+            options: ["kuda", "kuku", "daku", "duka"],
+            answer: "kuda",
+            explanation: "Suku kata ku dan da membentuk perkataan kuda."
+          },
+          {
+            visual: "🍚",
+            question: "Pilih ayat yang betul.",
+            hint: "Perhatikan susunan perkataan.",
+            options: [
+              "Saya suka makan nasi.",
+              "Suka saya nasi makan.",
+              "Nasi makan suka saya.",
+              "Makan nasi saya suka?"
+            ],
+            answer: "Saya suka makan nasi.",
+            explanation: "Ayat yang betul ialah Saya suka makan nasi."
+          }
+        ]
+      },
+
+      math: {
+        title: "Matematik Tahun 1",
+        shortTitle: "Matematik",
+        icon: "fa-calculator",
+        themeClass: "bg-pink-400/15 border-pink-300/20 text-pink-200",
+        questions: [
+          {
+            visual: "🍎🍎 + 🍎🍎🍎",
+            question: "Berapakah 2 + 3?",
+            hint: "Kira jumlah semua epal.",
+            options: ["4", "5", "6", "7"],
+            answer: "5",
+            explanation: "Dua tambah tiga sama dengan lima."
+          },
+          {
+            visual: "7 − 4",
+            question: "Berapakah 7 tolak 4?",
+            hint: "Tolak empat daripada tujuh.",
+            options: ["2", "3", "4", "5"],
+            answer: "3",
+            explanation: "Tujuh tolak empat sama dengan tiga."
+          },
+          {
+            visual: "⭐ ⭐ ⭐ ⭐",
+            question: "Berapakah bilangan bintang?",
+            hint: "Kira satu demi satu.",
+            options: ["3", "4", "5", "6"],
+            answer: "4",
+            explanation: "Terdapat empat bintang."
+          },
+          {
+            visual: "🔺",
+            question: "Apakah nama bentuk ini?",
+            hint: "Bentuk ini mempunyai tiga sisi.",
+            options: ["Bulat", "Segi tiga", "Segi empat", "Bujur"],
+            answer: "Segi tiga",
+            explanation: "Bentuk ini ialah segi tiga."
+          },
+          {
+            visual: "6   9   4   2",
+            question: "Nombor manakah paling besar?",
+            hint: "Bandingkan semua nombor.",
+            options: ["2", "4", "6", "9"],
+            answer: "9",
+            explanation: "Sembilan ialah nombor yang paling besar."
+          }
+        ]
+      }
+    };
+
+    let selectedMode = "bm";
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let correctCount = 0;
+    let streak = 0;
+    let attemptForQuestion = 0;
+    let selectionLocked = false;
+    let activeQuestions = [];
+    let renderedOptions = [];
+
+    let camera = null;
+    let hands = null;
+    let cameraStarted = false;
+    let processingFrame = false;
+    let handDetected = false;
+    let handLandmarks = [];
+    let cursorX = 0;
+    let cursorY = 0;
+    let targetCursorX = 0;
+    let targetCursorY = 0;
+    let isPinching = false;
+    let previousPinch = false;
+    let hoveredOptionIndex = -1;
+    let hoverStartTime = 0;
+    let hoverProgress = 0;
+    let lastHoverSeenAt = 0;
+    let pinchHoverStartTime = 0;
+    let selectionCooldownUntil = 0;
+    let pinchRatio = 99;
+
+    const DWELL_DURATION_MS = 850;
+    const PINCH_HOLD_DURATION_MS = 220;
+    const HOVER_GRACE_MS = 340;
+    const HITBOX_PADDING_PX = 22;
+    const PINCH_ON_RATIO = 0.50;
+    const PINCH_OFF_RATIO = 0.68;
+    const CURSOR_LERP = 0.36;
+
+    const screenHome = document.getElementById("screen-home");
+    const screenQuiz = document.getElementById("screen-quiz");
+    const screenResult = document.getElementById("screen-result");
+
+    const webcam = document.getElementById("webcam");
+    const canvas = document.getElementById("tracking-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const hudQuestion = document.getElementById("hud-question");
+    const hudScore = document.getElementById("hud-score");
+    const hudStreak = document.getElementById("hud-streak");
+    const quizProgress = document.getElementById("quiz-progress");
+
+    const modeLabel = document.getElementById("mode-label");
+    const questionVisual = document.getElementById("question-visual");
+    const questionText = document.getElementById("question-text");
+    const questionHint = document.getElementById("question-hint");
+    const answersGrid = document.getElementById("answers-grid");
+
+    const btnSpeak = document.getElementById("btn-speak");
+    const btnCamera = document.getElementById("btn-camera");
+    const btnHome = document.getElementById("btn-home");
+    const btnReplay = document.getElementById("btn-replay");
+    const btnResultHome = document.getElementById("btn-result-home");
+
+    const cameraStatus = document.getElementById("camera-status");
+    const cameraStatusText = document.getElementById("camera-status-text");
+    const voiceStatus = document.getElementById("voice-status");
+    const voiceStatusText = document.getElementById("voice-status-text");
+    const handGuide = document.getElementById("hand-guide");
+
+    const feedbackOverlay = document.getElementById("feedback-overlay");
+    const feedbackBox = document.getElementById("feedback-box");
+    const feedbackIcon = document.getElementById("feedback-icon");
+    const feedbackTitle = document.getElementById("feedback-title");
+    const feedbackMessage = document.getElementById("feedback-message");
+
+    const resultMode = document.getElementById("result-mode");
+    const resultScore = document.getElementById("result-score");
+    const resultCorrect = document.getElementById("result-correct");
+    const resultMessage = document.getElementById("result-message");
+    const resultStars = document.getElementById("result-stars");
+
+    function shuffleArray(items) {
+      const array = [...items];
+      for (let i = array.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (cursorX === 0 && cursorY === 0) {
+        cursorX = rect.width / 2;
+        cursorY = rect.height / 2;
+        targetCursorX = cursorX;
+        targetCursorY = cursorY;
+      }
+    }
+
+    function getCanvasSize() {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        width: rect.width,
+        height: rect.height,
+        left: rect.left,
+        top: rect.top
+      };
+    }
+
+    function setCameraStatus(message, state = "neutral") {
+      cameraStatusText.textContent = message;
+      cameraStatus.classList.remove("camera-chip-good", "camera-chip-bad");
+
+      if (state === "good") {
+        cameraStatus.classList.add("camera-chip-good");
+      } else if (state === "bad") {
+        cameraStatus.classList.add("camera-chip-bad");
+      }
+    }
+
+    let audioContext = null;
+
+    function getAudioContext() {
+      if (!audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) audioContext = new AudioCtx();
+      }
+
+      if (audioContext && audioContext.state === "suspended") {
+        audioContext.resume().catch(() => {});
+      }
+
+      return audioContext;
+    }
+
+    function playNote(frequency, startDelay, duration, type = "sine", gainValue = 0.08) {
+      const audio = getAudioContext();
+      if (!audio) return;
+
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const startAt = audio.currentTime + startDelay;
+
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, startAt);
+
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(gainValue, startAt + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + duration + 0.03);
+    }
+
+    function playSound(type) {
+      if (type === "click") {
+        playNote(520, 0, 0.11, "sine", 0.05);
+      } else if (type === "correct") {
+        playNote(523.25, 0, 0.20, "triangle", 0.08);
+        playNote(659.25, 0.12, 0.22, "triangle", 0.08);
+        playNote(783.99, 0.24, 0.28, "triangle", 0.09);
+      } else if (type === "wrong") {
+        playNote(220, 0, 0.18, "sawtooth", 0.05);
+        playNote(170, 0.14, 0.24, "sawtooth", 0.05);
+      } else if (type === "finish") {
+        playNote(523.25, 0, 0.22, "triangle", 0.08);
+        playNote(659.25, 0.15, 0.22, "triangle", 0.08);
+        playNote(783.99, 0.30, 0.22, "triangle", 0.08);
+        playNote(1046.50, 0.45, 0.40, "triangle", 0.09);
+      }
+    }
+
+    let availableVoices = [];
+    let voicesReadyPromise = null;
+    let voiceWarningShown = false;
+
+    function normaliseLanguageTag(lang) {
+      return String(lang || "").trim().replace("_", "-").toLowerCase();
+    }
+
+    function isMalaysianMalayVoice(voice) {
+      if (!voice) return false;
+
+      const lang = normaliseLanguageTag(voice.lang);
+      const name = String(voice.name || "").toLowerCase();
+
+      const isIndonesian =
+        lang === "id" ||
+        lang.startsWith("id-") ||
+        name.includes("indonesia") ||
+        name.includes("indonesian");
+
+      if (isIndonesian) return false;
+
+      return (
+        lang === "ms-my" ||
+        lang === "ms" ||
+        lang.startsWith("ms-") ||
+        name.includes("bahasa melayu") ||
+        name.includes("malay malaysia") ||
+        name.includes("malay (malaysia)") ||
+        (name.includes("malay") && name.includes("malaysia"))
+      );
+    }
+
+    function getMalayVoice() {
+      const malayVoices = availableVoices.filter(isMalaysianMalayVoice);
+
+      return (
+        malayVoices.find((voice) => normaliseLanguageTag(voice.lang) === "ms-my") ||
+        malayVoices.find((voice) => normaliseLanguageTag(voice.lang) === "ms") ||
+        malayVoices.find((voice) => voice.localService) ||
+        malayVoices[0] ||
+        null
+      );
+    }
+
+    function updateVoiceStatus() {
+      const voice = getMalayVoice();
+
+      voiceStatus.classList.remove("camera-chip-good", "camera-chip-bad");
+
+      if (voice) {
+        voiceStatus.classList.add("camera-chip-good");
+        voiceStatusText.textContent = `Suara Bahasa Melayu Malaysia: ${voice.name}`;
+        btnSpeak.disabled = false;
+        btnSpeak.classList.remove("opacity-50", "cursor-not-allowed");
+        btnSpeak.title = `Suara aktif: ${voice.name} (${voice.lang})`;
+      } else {
+        voiceStatus.classList.add("camera-chip-bad");
+        voiceStatusText.textContent =
+          "Suara ms-MY tidak ditemui. Pasang suara Bahasa Melayu (Malaysia) pada peranti.";
+        btnSpeak.disabled = true;
+        btnSpeak.classList.add("opacity-50", "cursor-not-allowed");
+        btnSpeak.title = "Suara Bahasa Melayu Malaysia tidak tersedia pada peranti.";
+      }
+    }
+
+    function refreshVoices() {
+      if (!("speechSynthesis" in window)) return [];
+
+      availableVoices = window.speechSynthesis.getVoices() || [];
+      updateVoiceStatus();
+      return availableVoices;
+    }
+
+    function ensureVoicesLoaded(timeoutMs = 2200) {
+      if (!("speechSynthesis" in window)) {
+        return Promise.resolve([]);
+      }
+
+      refreshVoices();
+
+      if (availableVoices.length > 0) {
+        return Promise.resolve(availableVoices);
+      }
+
+      if (voicesReadyPromise) {
+        return voicesReadyPromise;
+      }
+
+      voicesReadyPromise = new Promise((resolve) => {
+        let finished = false;
+
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          window.clearInterval(pollTimer);
+          window.clearTimeout(timeoutTimer);
+          refreshVoices();
+          voicesReadyPromise = null;
+          resolve(availableVoices);
+        };
+
+        const pollTimer = window.setInterval(() => {
+          refreshVoices();
+          if (availableVoices.length > 0) finish();
+        }, 150);
+
+        const timeoutTimer = window.setTimeout(finish, timeoutMs);
+      });
+
+      return voicesReadyPromise;
+    }
+
+    async function speakText(text, options = {}) {
+      if (!("speechSynthesis" in window) || !text) return false;
+
+      await ensureVoicesLoaded();
+
+      const voice = getMalayVoice();
+
+      if (!voice) {
+        updateVoiceStatus();
+
+        if (!voiceWarningShown) {
+          voiceWarningShown = true;
+          console.warn(
+            "Suara Bahasa Melayu Malaysia (ms-MY) tidak ditemui. " +
+            "Sistem tidak akan menggunakan suara Bahasa Indonesia sebagai ganti."
+          );
+        }
+
+        return false;
+      }
+
+      window.speechSynthesis.cancel();
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = "ms-MY";
+      utterance.rate = options.rate || 0.90;
+      utterance.pitch = options.pitch || 1.02;
+      utterance.volume = 1;
+
+      window.speechSynthesis.speak(utterance);
+      return true;
+    }
+
+    function buildQuestionSpeech() {
+      const question = activeQuestions[currentQuestionIndex];
+      if (!question) return "";
+
+      const optionSpeech = renderedOptions
+        .map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`)
+        .join(". ");
+
+      return `Soalan ${currentQuestionIndex + 1}. ${question.question}. ${optionSpeech}.`;
+    }
+
+    function speakCurrentQuestion() {
+      speakText(buildQuestionSpeech(), { rate: 0.88, pitch: 1.02 });
+    }
+
+    function startQuiz(mode) {
+      selectedMode = mode;
+      currentQuestionIndex = 0;
+      score = 0;
+      correctCount = 0;
+      streak = 0;
+      attemptForQuestion = 0;
+      selectionLocked = false;
+      activeQuestions = [...QUIZ_BANK[selectedMode].questions];
+
+      screenHome.classList.add("hidden");
+      screenResult.classList.add("hidden");
+      screenQuiz.classList.remove("hidden");
+
+      resizeCanvas();
+      renderQuestion();
+      startCamera();
+    }
+
+    function renderQuestion() {
+      selectionLocked = false;
+      attemptForQuestion = 0;
+      hoveredOptionIndex = -1;
+      hoverProgress = 0;
+      hoverStartTime = 0;
+      lastHoverSeenAt = 0;
+      pinchHoverStartTime = 0;
+      previousPinch = false;
+      selectionCooldownUntil = Date.now() + 450;
+
+      const mode = QUIZ_BANK[selectedMode];
+      const question = activeQuestions[currentQuestionIndex];
+
+      if (!question) {
+        finishQuiz();
+        return;
+      }
+
+      renderedOptions = shuffleArray(question.options);
+
+      hudQuestion.textContent = `${currentQuestionIndex + 1} / ${activeQuestions.length}`;
+      hudScore.textContent = score;
+      hudStreak.textContent = `${streak} 🔥`;
+
+      const progressPercent = ((currentQuestionIndex + 1) / activeQuestions.length) * 100;
+      quizProgress.style.width = `${progressPercent}%`;
+
+      modeLabel.className = `inline-flex items-center gap-2 rounded-full px-4 py-2 border font-bold text-sm ${mode.themeClass}`;
+      modeLabel.innerHTML = `<i class="fa-solid ${mode.icon}"></i> ${mode.title}`;
+
+      questionVisual.textContent = question.visual;
+      questionText.textContent = question.question;
+      questionHint.textContent = question.hint || "Pilih satu jawapan yang betul.";
+
+      answersGrid.innerHTML = "";
+
+      renderedOptions.forEach((option, index) => {
+        const letter = String.fromCharCode(65 + index);
+        const button = document.createElement("button");
+
+        const gradients = [
+          "from-sky-500 to-blue-700",
+          "from-pink-500 to-purple-700",
+          "from-emerald-500 to-teal-700",
+          "from-orange-400 to-rose-600"
+        ];
+
+        button.type = "button";
+        button.className = `answer-button soft-shadow rounded-[1.5rem] border-2 border-white/20 bg-gradient-to-br ${gradients[index]} p-4 text-left flex items-center gap-4`;
+        button.dataset.index = String(index);
+        button.setAttribute("aria-label", `Jawapan ${letter}: ${option}`);
+
+        button.innerHTML = `
+          <span class="letter-badge">${letter}</span>
+          <span class="flex-1">
+            <span class="option-label block text-xs uppercase tracking-widest text-white/70 font-bold">Pilihan ${letter}</span>
+            <span class="option-text fun-font block text-xl md:text-2xl font-extrabold leading-tight mt-1">${escapeHtml(option)}</span>
+          </span>
+          <span class="choice-hand text-2xl opacity-70"><i class="fa-solid fa-hand-pointer"></i></span>
+        `;
+
+        button.addEventListener("click", () => {
+          playSound("click");
+          selectAnswer(index);
+        });
+
+        answersGrid.appendChild(button);
+      });
+
+      window.setTimeout(() => speakCurrentQuestion(), 420);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function selectAnswer(optionIndex) {
+      if (selectionLocked || Date.now() < selectionCooldownUntil) return;
+
+      const question = activeQuestions[currentQuestionIndex];
+      const chosenAnswer = renderedOptions[optionIndex];
+      const buttons = [...answersGrid.querySelectorAll(".answer-button")];
+      const selectedButton = buttons[optionIndex];
+
+      if (!question || !selectedButton) return;
+
+      attemptForQuestion += 1;
+
+      if (chosenAnswer === question.answer) {
+        selectionLocked = true;
+        selectedButton.classList.add("correct");
+        buttons.forEach((button) => button.classList.add("disabled-choice"));
+
+        const points = attemptForQuestion === 1 ? 10 : 5;
+        score += points;
+        correctCount += 1;
+        streak += 1;
+
+        hudScore.textContent = score;
+        hudStreak.textContent = `${streak} 🔥`;
+
+        playSound("correct");
+        createConfetti(42);
+        showFeedback(
+          "correct",
+          attemptForQuestion === 1 ? "Syabas!" : "Betul!",
+          `${question.explanation} Kamu memperoleh ${points} markah.`
+        );
+
+        speakText(`Syabas. ${question.explanation}`, { rate: 0.92, pitch: 1.12 });
+
+        window.setTimeout(() => {
+          hideFeedback();
+          currentQuestionIndex += 1;
+
+          if (currentQuestionIndex >= activeQuestions.length) {
+            finishQuiz();
+          } else {
+            renderQuestion();
+          }
+        }, 2100);
+      } else {
+        streak = 0;
+        hudStreak.textContent = `${streak} 🔥`;
+
+        selectedButton.classList.remove("wrong");
+        void selectedButton.offsetWidth;
+        selectedButton.classList.add("wrong");
+
+        playSound("wrong");
+        showFeedback("wrong", "Cuba Lagi", "Jawapan itu belum tepat. Pilih jawapan lain.");
+        speakText("Belum tepat. Cuba lagi.", { rate: 0.92, pitch: 1.02 });
+
+        selectionCooldownUntil = Date.now() + 950;
+
+        window.setTimeout(() => {
+          selectedButton.classList.remove("wrong");
+          hideFeedback();
+        }, 900);
+      }
+    }
+
+    function showFeedback(type, title, message) {
+      feedbackOverlay.classList.remove("hidden");
+      feedbackBox.className = "glass rounded-[2rem] px-8 py-6 text-center border-2 min-w-[280px]";
+
+      if (type === "correct") {
+        feedbackIcon.textContent = "🌟";
+        feedbackTitle.className = "fun-font text-4xl font-extrabold mt-2 text-emerald-300";
+        feedbackBox.classList.add("border-emerald-300/70");
+      } else {
+        feedbackIcon.textContent = "💪";
+        feedbackTitle.className = "fun-font text-4xl font-extrabold mt-2 text-yellow-300";
+        feedbackBox.classList.add("border-yellow-300/70");
+      }
+
+      feedbackTitle.textContent = title;
+      feedbackMessage.textContent = message;
+    }
+
+    function hideFeedback() {
+      feedbackOverlay.classList.add("hidden");
+    }
+
+    function createConfetti(amount = 36) {
+      const colors = ["#fbbf24", "#38bdf8", "#34d399", "#fb7185", "#a78bfa", "#ffffff"];
+
+      for (let i = 0; i < amount; i += 1) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.setProperty("--fall-time", `${2.1 + Math.random() * 1.7}s`);
+        piece.style.setProperty("--drift", `${-120 + Math.random() * 240}px`);
+        piece.style.animationDelay = `${Math.random() * 0.25}s`;
+
+        document.body.appendChild(piece);
+        window.setTimeout(() => piece.remove(), 4300);
+      }
+    }
+
+    function finishQuiz() {
+      selectionLocked = true;
+      screenQuiz.classList.add("hidden");
+      screenResult.classList.remove("hidden");
+
+      const mode = QUIZ_BANK[selectedMode];
+      const maximumScore = activeQuestions.length * 10;
+      const percentage = maximumScore > 0 ? Math.round((score / maximumScore) * 100) : 0;
+
+      resultMode.textContent = `Kuiz ${mode.shortTitle} telah selesai.`;
+      resultScore.textContent = score;
+      resultCorrect.textContent = correctCount;
+
+      let starCount = 1;
+      let message = "Bagus. Teruskan berlatih.";
+
+      if (percentage >= 85) {
+        starCount = 3;
+        message = "Hebat! Penguasaan kamu sangat baik.";
+      } else if (percentage >= 60) {
+        starCount = 2;
+        message = "Bagus! Sedikit lagi untuk mencapai tiga bintang.";
+      }
+
+      resultMessage.textContent = message;
+      resultStars.innerHTML = "";
+
+      for (let i = 0; i < 3; i += 1) {
+        const star = document.createElement("span");
+        star.className = "star-pop";
+        star.style.animationDelay = `${0.05 + i * 0.15}s`;
+        star.textContent = i < starCount ? "⭐" : "☆";
+        resultStars.appendChild(star);
+      }
+
+      playSound("finish");
+      createConfetti(60);
+      speakText(`Tahniah. Kuiz telah selesai. Skor kamu ialah ${score}. ${message}`, {
+        rate: 0.90,
+        pitch: 1.10
+      });
+    }
+
+    function returnHome() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+      hideFeedback();
+      screenQuiz.classList.add("hidden");
+      screenResult.classList.add("hidden");
+      screenHome.classList.remove("hidden");
+
+      handDetected = false;
+      handLandmarks = [];
+      hoveredOptionIndex = -1;
+      hoverProgress = 0;
+      selectionLocked = true;
+    }
+
+    function initialiseHands() {
+      if (hands || typeof Hands === "undefined") return Boolean(hands);
+
+      try {
+        hands = new Hands({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`
+        });
+
+        hands.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.60,
+          minTrackingConfidence: 0.60,
+          selfieMode: false
+        });
+
+        hands.onResults(handleHandResults);
+        return true;
+      } catch (error) {
+        console.error("Gagal memulakan MediaPipe Hands:", error);
+        hands = null;
+        return false;
+      }
+    }
+
+    async function startCamera() {
+      if (cameraStarted) {
+        setCameraStatus("Kamera aktif. Mod AR sedia digunakan.", "good");
+        return;
+      }
+
+      if (!window.isSecureContext && location.hostname !== "localhost") {
+        setCameraStatus("Kamera memerlukan pautan HTTPS. Gunakan sentuhan atau tetikus.", "bad");
+        return;
+      }
+
+      if (typeof Camera === "undefined" || !initialiseHands()) {
+        setCameraStatus("Komponen AR gagal dimuatkan. Gunakan sentuhan atau tetikus.", "bad");
+        return;
+      }
+
+      setCameraStatus("Sedang mengaktifkan kamera...", "neutral");
+
+      try {
+        camera = new Camera(webcam, {
+          width: 1280,
+          height: 720,
+          onFrame: async () => {
+            if (!hands || processingFrame || webcam.readyState < 2) return;
+
+            processingFrame = true;
+            try {
+              await hands.send({ image: webcam });
+            } catch (error) {
+              console.warn("Bingkai MediaPipe tidak dapat diproses:", error);
+            } finally {
+              processingFrame = false;
+            }
+          }
+        });
+
+        await camera.start();
+        cameraStarted = true;
+        setCameraStatus("Kamera aktif. Mod AR sedia digunakan.", "good");
+        handGuide.classList.remove("hidden");
+        updateHandGuideText();
+      } catch (error) {
+        console.error("Kamera tidak dapat diaktifkan:", error);
+        cameraStarted = false;
+        handGuide.classList.add("hidden");
+
+        let message = "Kamera gagal diaktifkan. Gunakan sentuhan atau tetikus.";
+
+        if (error && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError")) {
+          message = "Kebenaran kamera tidak diberikan. Gunakan sentuhan atau tetikus.";
+        } else if (error && error.name === "NotFoundError") {
+          message = "Kamera tidak ditemui. Gunakan sentuhan atau tetikus.";
+        } else if (error && error.name === "NotReadableError") {
+          message = "Kamera sedang digunakan oleh aplikasi lain.";
+        }
+
+        setCameraStatus(message, "bad");
+      }
+    }
+
+    function landmarkDistance(a, b) {
+      const dx = Number(a.x || 0) - Number(b.x || 0);
+      const dy = Number(a.y || 0) - Number(b.y || 0);
+      const dz = Number(a.z || 0) - Number(b.z || 0);
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    function mapLandmarkToDisplayedVideo(landmark) {
+      const size = getCanvasSize();
+      const videoWidth = webcam.videoWidth || 1280;
+      const videoHeight = webcam.videoHeight || 720;
+
+      // Padankan koordinat MediaPipe dengan CSS object-cover.
+      const scale = Math.max(size.width / videoWidth, size.height / videoHeight);
+      const renderedWidth = videoWidth * scale;
+      const renderedHeight = videoHeight * scale;
+      const offsetX = (size.width - renderedWidth) / 2;
+      const offsetY = (size.height - renderedHeight) / 2;
+
+      // Video dipaparkan secara cermin menggunakan scaleX(-1).
+      const mirroredSourceX = (1 - landmark.x) * videoWidth;
+
+      return {
+        x: offsetX + mirroredSourceX * scale,
+        y: offsetY + landmark.y * videoHeight * scale
+      };
+    }
+
+    function updateHandGuideText() {
+      handGuide.classList.remove("ar-chip-active");
+
+      if (!handDetected) {
+        handGuide.innerHTML =
+          '<i class="fa-solid fa-hand-point-up mr-2"></i> Angkat tangan dan halakan jari kepada jawapan.';
+        return;
+      }
+
+      if (hoveredOptionIndex >= 0 && isPinching) {
+        handGuide.classList.add("ar-chip-active");
+        handGuide.innerHTML =
+          '<i class="fa-solid fa-hand mr-2"></i> Cubitan dikesan. Kekalkan seketika untuk memilih.';
+      } else if (hoveredOptionIndex >= 0) {
+        handGuide.innerHTML =
+          '<i class="fa-solid fa-bullseye mr-2"></i> Jawapan dikesan. Tahan atau cubit untuk memilih.';
+      } else {
+        handGuide.innerHTML =
+          '<i class="fa-solid fa-hand-pointer mr-2"></i> Tangan dikesan. Halakan bulatan ke atas jawapan.';
+      }
+    }
+
+    function handleHandResults(results) {
+      const landmarks =
+        results &&
+        results.multiHandLandmarks &&
+        results.multiHandLandmarks.length > 0
+          ? results.multiHandLandmarks[0]
+          : null;
+
+      if (!landmarks) {
+        handDetected = false;
+        handLandmarks = [];
+        isPinching = false;
+        previousPinch = false;
+        hoveredOptionIndex = -1;
+        hoverProgress = 0;
+        pinchHoverStartTime = 0;
+        clearArHoverClasses();
+        updateHandGuideText();
+        return;
+      }
+
+      handDetected = true;
+      handLandmarks = landmarks;
+
+      const indexTip = landmarks[8];
+      const thumbTip = landmarks[4];
+      const mappedIndexTip = mapLandmarkToDisplayedVideo(indexTip);
+
+      targetCursorX = mappedIndexTip.x;
+      targetCursorY = mappedIndexTip.y;
+
+      // Nisbah cubitan berbanding saiz tapak tangan.
+      // Kaedah ini konsisten pada telefon, tablet dan komputer.
+      const pinchDistance = landmarkDistance(thumbTip, indexTip);
+      const palmSize = Math.max(
+        landmarkDistance(landmarks[0], landmarks[9]),
+        landmarkDistance(landmarks[5], landmarks[17]),
+        0.001
+      );
+
+      pinchRatio = pinchDistance / palmSize;
+
+      // Histeresis mengelakkan status cubit hidup/mati terlalu cepat.
+      if (!isPinching && pinchRatio <= PINCH_ON_RATIO) {
+        isPinching = true;
+      } else if (isPinching && pinchRatio >= PINCH_OFF_RATIO) {
+        isPinching = false;
+      }
+
+      updateHandGuideText();
+    }
+
+    function getHoveredAnswerIndex(x, y) {
+      const buttons = [...answersGrid.querySelectorAll(".answer-button")];
+
+      for (let i = 0; i < buttons.length; i += 1) {
+        const rect = buttons[i].getBoundingClientRect();
+        const padding = HITBOX_PADDING_PX;
+
+        if (
+          x >= rect.left - padding &&
+          x <= rect.right + padding &&
+          y >= rect.top - padding &&
+          y <= rect.bottom + padding
+        ) {
+          return i;
+        }
+      }
+
+      return -1;
+    }
+
+    function clearArHoverClasses() {
+      answersGrid.querySelectorAll(".answer-button").forEach((button) => {
+        button.classList.remove("ar-hover");
+      });
+    }
+
+    function updateArSelection(now) {
+      if (
+        !handDetected ||
+        selectionLocked ||
+        screenQuiz.classList.contains("hidden") ||
+        Date.now() < selectionCooldownUntil
+      ) {
+        clearArHoverClasses();
+        previousPinch = isPinching;
+        updateHandGuideText();
+        return;
+      }
+
+      const canvasRect = canvas.getBoundingClientRect();
+      const pageX = canvasRect.left + cursorX;
+      const pageY = canvasRect.top + cursorY;
+      let detectedIndex = getHoveredAnswerIndex(pageX, pageY);
+
+      // Berikan tempoh toleransi apabila kursor bergoyang sedikit.
+      if (detectedIndex >= 0) {
+        lastHoverSeenAt = now;
+      } else if (
+        hoveredOptionIndex >= 0 &&
+        now - lastHoverSeenAt <= HOVER_GRACE_MS
+      ) {
+        detectedIndex = hoveredOptionIndex;
+      }
+
+      clearArHoverClasses();
+
+      if (detectedIndex >= 0) {
+        const hoveredButton = answersGrid.querySelector(
+          `.answer-button[data-index="${detectedIndex}"]`
+        );
+
+        if (hoveredButton) {
+          hoveredButton.classList.add("ar-hover");
+        }
+      }
+
+      if (detectedIndex !== hoveredOptionIndex) {
+        hoveredOptionIndex = detectedIndex;
+        hoverStartTime = now;
+        hoverProgress = 0;
+        pinchHoverStartTime = isPinching && detectedIndex >= 0 ? now : 0;
+      } else if (detectedIndex >= 0) {
+        hoverProgress = Math.min(1, (now - hoverStartTime) / DWELL_DURATION_MS);
+      } else {
+        hoverProgress = 0;
+        pinchHoverStartTime = 0;
+      }
+
+      if (detectedIndex >= 0 && isPinching) {
+        if (pinchHoverStartTime === 0) {
+          pinchHoverStartTime = now;
+        }
+      } else {
+        pinchHoverStartTime = 0;
+      }
+
+      const pinchStarted = isPinching && !previousPinch;
+      const pinchHeldLongEnough =
+        detectedIndex >= 0 &&
+        isPinching &&
+        pinchHoverStartTime > 0 &&
+        now - pinchHoverStartTime >= PINCH_HOLD_DURATION_MS;
+
+      if (detectedIndex >= 0 && (pinchStarted || pinchHeldLongEnough)) {
+        selectionCooldownUntil = Date.now() + 900;
+        hoverProgress = 0;
+        pinchHoverStartTime = 0;
+        playSound("click");
+        selectAnswer(detectedIndex);
+      } else if (detectedIndex >= 0 && hoverProgress >= 1) {
+        selectionCooldownUntil = Date.now() + 900;
+        hoverProgress = 0;
+        hoverStartTime = now;
+        playSound("click");
+        selectAnswer(detectedIndex);
+      }
+
+      previousPinch = isPinching;
+      updateHandGuideText();
+    }
+
+    function getPoint(landmarks, index, width, height) {
+      return mapLandmarkToDisplayedVideo(landmarks[index]);
+    }
+
+    function drawHandSkeleton(width, height) {
+      if (!handDetected || handLandmarks.length === 0) return;
+
+      const connections = [
+        [0, 1], [1, 2], [2, 3], [3, 4],
+        [0, 5], [5, 6], [6, 7], [7, 8],
+        [5, 9], [9, 10], [10, 11], [11, 12],
+        [9, 13], [13, 14], [14, 15], [15, 16],
+        [13, 17], [17, 18], [18, 19], [19, 20],
+        [0, 17]
+      ];
+
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.46)";
+
+      connections.forEach(([start, end]) => {
+        const p1 = getPoint(handLandmarks, start, width, height);
+        const p2 = getPoint(handLandmarks, end, width, height);
+
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      });
+
+      handLandmarks.forEach((_, index) => {
+        const point = getPoint(handLandmarks, index, width, height);
+        const isKeyPoint = index === 4 || index === 8;
+
+        ctx.fillStyle = isKeyPoint ? "#fbbf24" : "rgba(255,255,255,0.82)";
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, isKeyPoint ? 6 : 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    function drawCursor(now) {
+      if (!handDetected) return;
+
+      ctx.save();
+
+      const baseColor = hoveredOptionIndex >= 0 ? "#fbbf24" : "#22d3ee";
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = baseColor;
+      ctx.fillStyle = baseColor;
+
+      ctx.beginPath();
+      ctx.arc(cursorX, cursorY, isPinching ? 12 : 16, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.28;
+      ctx.beginPath();
+      ctx.arc(cursorX, cursorY, 25 + Math.sin(now / 140) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(cursorX, cursorY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      const pinchProgress =
+        isPinching && pinchHoverStartTime > 0
+          ? Math.min(1, (performance.now() - pinchHoverStartTime) / PINCH_HOLD_DURATION_MS)
+          : 0;
+
+      const visibleProgress = Math.max(hoverProgress, pinchProgress);
+
+      if (hoveredOptionIndex >= 0 && visibleProgress > 0) {
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = isPinching ? "#fbbf24" : "#10b981";
+        ctx.beginPath();
+        ctx.arc(
+          cursorX,
+          cursorY,
+          30,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * visibleProgress
+        );
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function renderTracking(now) {
+      const size = getCanvasSize();
+
+      ctx.clearRect(0, 0, size.width, size.height);
+
+      cursorX += (targetCursorX - cursorX) * CURSOR_LERP;
+      cursorY += (targetCursorY - cursorY) * CURSOR_LERP;
+
+      updateArSelection(now);
+      drawHandSkeleton(size.width, size.height);
+      drawCursor(now);
+
+      requestAnimationFrame(renderTracking);
+    }
+
+    document.querySelectorAll("[data-mode]").forEach((button) => {
+      button.addEventListener("click", () => {
+        playSound("click");
+        startQuiz(button.dataset.mode);
+      });
+    });
+
+    btnSpeak.addEventListener("click", () => {
+      playSound("click");
+      speakCurrentQuestion();
+    });
+
+    btnCamera.addEventListener("click", () => {
+      playSound("click");
+      startCamera();
+    });
+
+    btnHome.addEventListener("click", () => {
+      playSound("click");
+      returnHome();
+    });
+
+    btnReplay.addEventListener("click", () => {
+      playSound("click");
+      startQuiz(selectedMode);
+    });
+
+    btnResultHome.addEventListener("click", () => {
+      playSound("click");
+      returnHome();
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+
+    window.addEventListener("load", () => {
+      resizeCanvas();
+      updateVoiceStatus();
+      ensureVoicesLoaded();
+      requestAnimationFrame(renderTracking);
+    });
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        refreshVoices();
+      };
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+  </script>
+</body>
+</html>
